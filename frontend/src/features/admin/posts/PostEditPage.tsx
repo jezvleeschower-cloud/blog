@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,6 +14,9 @@ import { adminApi } from "../lib/adminApi";
 import type { AdminPost, Media, PostInput } from "../lib/types";
 import { PostMetricsPanel } from "./PostMetricsPanel";
 
+// El editor (TipTap + resaltado) se descarga solo al abrir un post.
+const RichEditor = lazy(() => import("../editor/RichEditor"));
+
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const schema = z
@@ -23,7 +26,8 @@ const schema = z
     excerpt: z.string().max(500, "Máximo 500 caracteres"),
     status: z.enum(["draft", "published", "scheduled"]),
     published_at: z.string(),
-    content_html: z.string().max(500_000),
+    content: z.custom<Record<string, unknown>>(),
+    content_html: z.string().max(500_000, "El contenido es demasiado largo"),
     tag_ids: z.array(z.string()).max(20, "Máximo 20 etiquetas"),
     cover: z.custom<Media | null>(),
   })
@@ -51,18 +55,19 @@ function toForm(p?: AdminPost): FormValues {
     excerpt: p?.excerpt ?? "",
     status: p?.status ?? "draft",
     published_at: toLocalInput(p?.published_at ?? null),
+    content: p?.content ?? {},
     content_html: p?.content_html ?? "",
     tag_ids: p?.tags.map((t) => t.id) ?? [],
     cover: p?.cover ?? null,
   };
 }
 
-function toInput(v: FormValues, content: Record<string, unknown>): PostInput {
+function toInput(v: FormValues): PostInput {
   return {
     title: v.title.trim(),
     slug: v.slug.trim() || null,
     excerpt: v.excerpt,
-    content,
+    content: v.content,
     content_html: v.content_html,
     cover_media_id: v.cover?.id ?? null,
     tag_ids: v.tag_ids,
@@ -94,32 +99,60 @@ export function PostEditPage() {
   return <PostForm key={post.data?.id ?? "new"} post={post.data} />;
 }
 
+const AUTOSAVE_MS = 4000;
+type AutoState = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; at: Date } | { kind: "error"; msg: string };
+const timeFmt = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit" });
+
 function PostForm({ post }: { post?: AdminPost }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [tab, setTab] = useState<"edit" | "preview">("edit");
+  // Última versión guardada en el servidor (se actualiza con cada guardado, manual o automático).
+  const [saved, setSaved] = useState<AdminPost | undefined>(post);
+  const [auto, setAuto] = useState<AutoState>({ kind: "idle" });
   const form = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: toForm(post) });
-  const { register, handleSubmit, control, reset, formState } = form;
+  const { register, handleSubmit, control, reset, formState, getValues, setValue } = form;
   const { errors, isDirty, isSubmitting } = formState;
   const [status, html, tagIds] = useWatch({ control, name: ["status", "content_html", "tag_ids"] });
+  const watched = useWatch({ control });
+  const savingRef = useRef(false);
 
   const tags = useQuery({
     queryKey: ["admin", "tags", "all"],
     queryFn: ({ signal }) => adminApi.tags.list({ page_size: 100 }, signal),
   });
 
-  const save = useMutation({
-    mutationFn: (v: FormValues) => {
-      const body = toInput(v, post?.content ?? {});
-      return post ? adminApi.posts.update(post.id, body) : adminApi.posts.create(body);
+  /**
+   * Guarda y marca como "sin cambios" exactamente lo que se envió (keepValues): si se siguió
+   * escribiendo durante la petición, esos cambios quedan pendientes para el siguiente guardado
+   * y el editor no se reinicia.
+   */
+  const persist = useCallback(
+    async (v: FormValues): Promise<AdminPost> => {
+      savingRef.current = true;
+      try {
+        const body = toInput(v);
+        const res = saved ? await adminApi.posts.update(saved.id, body) : await adminApi.posts.create(body);
+        qc.invalidateQueries({ queryKey: ["admin", "posts"] });
+        qc.setQueryData(["admin", "post", res.id], res);
+        setSaved(res);
+        reset({ ...v, slug: v.slug || res.slug }, { keepValues: true });
+        if (!getValues("slug")) setValue("slug", res.slug);
+        return res;
+      } finally {
+        savingRef.current = false;
+      }
     },
-    onSuccess: (saved) => {
-      qc.invalidateQueries({ queryKey: ["admin", "posts"] });
-      qc.setQueryData(["admin", "post", saved.id], saved);
-      reset(toForm(saved));
-      toast.success(post ? "Cambios guardados" : "Post creado");
-      if (!post) navigate(`/panel/posts/${saved.id}`, { replace: true });
+    [saved, qc, reset, getValues, setValue],
+  );
+
+  const save = useMutation({
+    mutationFn: persist,
+    onSuccess: (res) => {
+      setAuto({ kind: "saved", at: new Date() });
+      toast.success(saved ? "Cambios guardados" : "Post creado");
+      if (!saved) navigate(`/panel/posts/${res.id}`, { replace: true });
     },
     onError: (e) => {
       if (e instanceof ApiError && e.status === 409) form.setError("slug", { message: "Ya existe un post con ese slug" });
@@ -127,6 +160,26 @@ function PostForm({ post }: { post?: AdminPost }) {
     },
   });
   const onSubmit = handleSubmit((v) => save.mutateAsync(v).catch(() => {}));
+
+  // Autoguardado: solo borradores ya creados (un post publicado se guarda a mano para no
+  // publicar cambios a medias). Espera 4 s sin cambios y no muestra errores de validación.
+  const autosaveEnabled = !!saved && saved.status === "draft" && status === "draft";
+  useEffect(() => {
+    if (!autosaveEnabled || !isDirty) return;
+    const id = setTimeout(async () => {
+      if (savingRef.current || save.isPending) return;
+      const values = getValues();
+      if (!schema.safeParse(values).success) return;
+      setAuto({ kind: "saving" });
+      try {
+        await persist(values);
+        setAuto({ kind: "saved", at: new Date() });
+      } catch (e) {
+        setAuto({ kind: "error", msg: errorMessage(e) });
+      }
+    }, AUTOSAVE_MS);
+    return () => clearTimeout(id);
+  }, [watched, autosaveEnabled, isDirty, getValues, persist, save.isPending]);
 
   // Ctrl/Cmd + S guarda; aviso del navegador si se cierra con cambios sin guardar.
   useEffect(() => {
@@ -148,19 +201,31 @@ function PostForm({ post }: { post?: AdminPost }) {
   }, [onSubmit, form]);
 
   const preview = useMemo(() => (tab === "preview" ? sanitizeHtml(html) : ""), [tab, html]);
-  const words = useMemo(() => {
-    const text = html.replace(/<[^>]+>/g, " ").trim();
-    return text ? text.split(/\s+/).length : 0;
-  }, [html]);
+
+  const onEditorChange = useCallback(
+    (json: Record<string, unknown>, h: string) => {
+      setValue("content", json, { shouldDirty: true });
+      setValue("content_html", h, { shouldDirty: true });
+    },
+    [setValue],
+  );
+
+  const saveState = (() => {
+    if (save.isPending || auto.kind === "saving") return "Guardando…";
+    if (auto.kind === "error") return `No se pudo autoguardar: ${auto.msg}`;
+    if (isDirty) return autosaveEnabled ? "Cambios sin guardar · se guardarán solos" : "Cambios sin guardar";
+    if (auto.kind === "saved") return `Guardado a las ${timeFmt.format(auto.at)}`;
+    return saved ? "Sin cambios" : "";
+  })();
 
   async function remove() {
-    if (!post) return;
-    const ok = await confirm({ title: "Eliminar post", message: `¿Eliminar «${post.title}»?`, confirmLabel: "Eliminar", danger: true });
+    if (!saved) return;
+    const ok = await confirm({ title: "Eliminar post", message: `¿Eliminar «${saved.title}»?`, confirmLabel: "Eliminar", danger: true });
     if (!ok) return;
     try {
-      await adminApi.posts.remove(post.id);
+      await adminApi.posts.remove(saved.id);
       qc.invalidateQueries({ queryKey: ["admin", "posts"] });
-      reset(toForm(post)); // evita el aviso de cambios sin guardar
+      reset(getValues()); // evita el aviso de cambios sin guardar
       toast.success("Post eliminado");
       navigate("/panel/posts");
     } catch (e) {
@@ -171,19 +236,23 @@ function PostForm({ post }: { post?: AdminPost }) {
   return (
     <form onSubmit={onSubmit} noValidate>
       <PageHeader
-        title={post ? "Editar post" : "Nuevo post"}
+        title={saved ? "Editar post" : "Nuevo post"}
         subtitle={
-          post ? (
-            <>
-              <StatusBadge status={post.status} /> · /blog/{post.slug}
-              {isDirty && <span className="dirty"> · cambios sin guardar</span>}
-            </>
-          ) : undefined
+          <>
+            {saved && (
+              <>
+                <StatusBadge status={saved.status} /> · /blog/{saved.slug} ·{" "}
+              </>
+            )}
+            <span className={isDirty || auto.kind === "error" ? "dirty" : "muted"} role="status">
+              {saveState || "El autoguardado empieza después del primer guardado como borrador"}
+            </span>
+          </>
         }
         actions={
           <>
             <Link className="btn" to="/panel/posts">Volver</Link>
-            {post && <button type="button" className="btn btn-danger" onClick={remove}>Eliminar</button>}
+            {saved && <button type="button" className="btn btn-danger" onClick={remove}>Eliminar</button>}
             <button className="btn btn-primary" disabled={isSubmitting || save.isPending} title="Ctrl+S">
               {save.isPending ? "Guardando…" : "Guardar"}
             </button>
@@ -200,14 +269,15 @@ function PostForm({ post }: { post?: AdminPost }) {
           <div className="tabs" role="tablist" aria-label="Contenido">
             <button type="button" role="tab" aria-selected={tab === "edit"} onClick={() => setTab("edit")}>Escribir</button>
             <button type="button" role="tab" aria-selected={tab === "preview"} onClick={() => setTab("preview")}>Vista previa</button>
-            <span className="muted small tabs-meta">{words} palabras</span>
           </div>
-          {tab === "edit" ? (
-            <Field id="content_html" label="Contenido (HTML)" error={errors.content_html}
-              hint="El editor visual llega en la fase 7. Se permite HTML básico; el servidor elimina scripts, estilos y atributos peligrosos.">
-              <textarea className="input code-area" rows={18} {...aria("content_html", errors.content_html)} {...register("content_html")} spellCheck />
-            </Field>
-          ) : (
+          {/* El editor sigue montado en la vista previa para no perder el historial de deshacer */}
+          <div hidden={tab !== "edit"}>
+            <Suspense fallback={<div className="editor editor-loading" role="status">Cargando editor…</div>}>
+              <RichEditor initialJson={post?.content ?? null} initialHtml={post?.content_html ?? ""} onChange={onEditorChange} />
+            </Suspense>
+            {errors.content_html && <p className="field-error">{errors.content_html.message}</p>}
+          </div>
+          {tab === "preview" && (
             <div className="preview prose" dangerouslySetInnerHTML={{ __html: preview || "<p class='muted'>Sin contenido</p>" }} />
           )}
         </div>
@@ -279,7 +349,7 @@ function PostForm({ post }: { post?: AdminPost }) {
             {errors.tag_ids && <p className="field-error">{errors.tag_ids.message}</p>}
           </section>
 
-          {post && post.status !== "draft" && <PostMetricsPanel postId={post.id} />}
+          {saved && saved.status !== "draft" && <PostMetricsPanel postId={saved.id} />}
         </aside>
       </div>
     </form>

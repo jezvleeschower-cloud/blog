@@ -285,3 +285,60 @@ textarea.input { width: 100%; resize: vertical; line-height: 1.5; }
 
 /* sonner usa sus propios colores; se ajusta la tipografía */
 [data-sonner-toaster] { font-family: var(--font); }
+
+/* ===== Editor TipTap ===== */
+.editor { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.editor:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.toolbar-editor {
+  position: sticky; top: 57px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px;
+  padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); background: var(--surface-2);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.tb-group { display: flex; gap: 2px; }
+.tb-sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+.tb-btn {
+  min-width: 32px; height: 32px; padding: 0 6px; border: 1px solid transparent; border-radius: 7px;
+  background: none; color: var(--text); font: inherit; font-size: 0.92rem; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+}
+.tb-btn:hover:not(:disabled) { background: var(--surface); border-color: var(--border); }
+.tb-btn.is-active { background: var(--accent-soft); color: var(--accent); }
+.tb-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.tb-btn code { font-size: 0.78rem; }
+.tb-select { font: inherit; font-size: 0.85rem; height: 32px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); padding: 0 0.4rem; }
+.tb-caret { font-size: 0.65rem; color: var(--muted); }
+.tb-color-a { font-weight: 700; text-decoration: underline 3px #dc2626; text-underline-offset: 2px; }
+.tb-hl { background: #fde68a; color: #18181b; border-radius: 3px; padding: 0 3px; font-size: 0.85rem; }
+.tb-dropdown { position: relative; }
+.tb-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem; box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+}
+.swatches { display: grid; grid-template-columns: repeat(6, 26px); gap: 6px; }
+.swatch { width: 26px; height: 26px; border-radius: 6px; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
+.swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--accent); }
+.swatch-reset { grid-column: 1 / -1; font: inherit; font-size: 0.8rem; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--text); padding: 0.25rem; cursor: pointer; }
+.tc-swatch-red { background: #dc2626; } .tc-swatch-orange { background: #c2410c; } .tc-swatch-green { background: #15803d; }
+.tc-swatch-blue { background: #1d4ed8; } .tc-swatch-purple { background: #7e22ce; } .tc-swatch-gray { background: #52525b; }
+.hl-swatch-yellow { background: #fde68a; } .hl-swatch-green { background: #bbf7d0; } .hl-swatch-blue { background: #bfdbfe; }
+.hl-swatch-pink { background: #fbcfe8; } .hl-swatch-orange { background: #fed7aa; }
+.tb-context { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding-top: 0.4rem; margin-top: 0.2rem; border-top: 1px dashed var(--border); }
+
+.editor-content { min-height: 420px; padding: 1.25rem 1.5rem; margin: 0; outline: none; max-width: none; }
+.editor-content > *:first-child { margin-top: 0; }
+.editor-content p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--muted); float: left; height: 0; pointer-events: none; }
+.editor-content img { cursor: default; }
+.editor-content img.ProseMirror-selectednode { outline: 3px solid var(--accent); }
+.editor-content a { cursor: text; }
+.editor-content table { display: table; table-layout: fixed; }
+.editor-content td, .editor-content th { position: relative; min-width: 60px; }
+.editor-content .selectedCell::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 15%, transparent); pointer-events: none; }
+/* Tareas dentro del editor: TipTap pinta su propio checkbox, se oculta el dibujado por CSS */
+.editor-content ul[data-type="taskList"] li::before { display: none; }
+.editor-content ul[data-type="taskList"] li > label { margin-top: 0.3rem; user-select: none; }
+.editor-content ul[data-type="taskList"] li > div { flex: 1; }
+.editor-content ul[data-type="taskList"] li[data-checked="true"] { text-decoration: line-through; }
+.editor-content pre { position: relative; }
+.editor-status { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0.9rem; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--muted); }
+.btn-danger-outline { color: var(--danger); }
+.editor-loading { min-height: 480px; display: grid; place-items: center; color: var(--muted); }

@@ -310,3 +310,55 @@ mark { background: var(--mark); color: var(--mark-text); border-radius: 3px; pad
 .term-field { color: var(--term-green); margin-left: 0.25rem; }
 .grep-snippet { margin: 0.25rem 0 0; color: var(--term-text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .grep-snippet mark { background: #dc2626; color: #fff; }
+
+/* ===== Formato del editor (clases que el backend permite; nada de style) ===== */
+.prose .tc-red { color: #dc2626; }
+.prose .tc-orange { color: #c2410c; }
+.prose .tc-green { color: #15803d; }
+.prose .tc-blue { color: #1d4ed8; }
+.prose .tc-purple { color: #7e22ce; }
+.prose .tc-gray { color: #52525b; }
+:root[data-theme="dark"] .prose .tc-red { color: #f87171; }
+:root[data-theme="dark"] .prose .tc-orange { color: #fb923c; }
+:root[data-theme="dark"] .prose .tc-green { color: #4ade80; }
+:root[data-theme="dark"] .prose .tc-blue { color: #60a5fa; }
+:root[data-theme="dark"] .prose .tc-purple { color: #c084fc; }
+:root[data-theme="dark"] .prose .tc-gray { color: #a1a1aa; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .prose .tc-red { color: #f87171; }
+  :root:not([data-theme="light"]) .prose .tc-orange { color: #fb923c; }
+  :root:not([data-theme="light"]) .prose .tc-green { color: #4ade80; }
+  :root:not([data-theme="light"]) .prose .tc-blue { color: #60a5fa; }
+  :root:not([data-theme="light"]) .prose .tc-purple { color: #c084fc; }
+  :root:not([data-theme="light"]) .prose .tc-gray { color: #a1a1aa; }
+}
+/* Resaltado: fondo claro y texto oscuro en ambos temas (contraste estable) */
+.prose mark { color: #18181b; padding: 0 0.15em; border-radius: 3px; }
+.prose mark.hl-yellow, .prose mark:not([class]) { background: #fde68a; }
+.prose mark.hl-green { background: #bbf7d0; }
+.prose mark.hl-blue { background: #bfdbfe; }
+.prose mark.hl-pink { background: #fbcfe8; }
+.prose mark.hl-orange { background: #fed7aa; }
+
+/* Lista de tareas: el saneado quita el <input>; la casilla se dibuja desde data-checked */
+.prose ul[data-type="taskList"] li { align-items: flex-start; }
+.prose ul[data-type="taskList"] li > p { margin: 0; }
+.prose ul[data-type="taskList"] li::before {
+  content: ""; flex: none; width: 1rem; height: 1rem; margin-top: 0.35rem;
+  border: 2px solid var(--muted); border-radius: 4px;
+}
+.prose ul[data-type="taskList"] li[data-checked="true"]::before {
+  content: "✓"; background: var(--accent); border-color: var(--accent); color: #fff;
+  font-size: 0.75rem; line-height: 0.9rem; text-align: center; font-weight: 700;
+}
+.prose ul[data-type="taskList"] li[data-checked="true"] { color: var(--muted); text-decoration: line-through; }
+.prose ul[data-type="taskList"] ul[data-type="taskList"] { margin: 0.25rem 0 0; }
+.prose th p, .prose td p { margin: 0; }
+.prose u { text-underline-offset: 3px; }
+/* Texto con color Y resaltado: el color gana (tonos del modo claro, legibles sobre el fondo claro del resaltado) */
+.prose .tc-red mark, .prose mark .tc-red { color: #b91c1c; }
+.prose .tc-orange mark, .prose mark .tc-orange { color: #9a3412; }
+.prose .tc-green mark, .prose mark .tc-green { color: #166534; }
+.prose .tc-blue mark, .prose mark .tc-blue { color: #1e40af; }
+.prose .tc-purple mark, .prose mark .tc-purple { color: #6b21a8; }
+.prose .tc-gray mark, .prose mark .tc-gray { color: #3f3f46; }

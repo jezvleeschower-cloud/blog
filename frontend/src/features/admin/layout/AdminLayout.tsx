@@ -23,6 +23,7 @@ export function AdminLayout() {
   // Ctrl/Cmd + K abre el buscador rápido desde cualquier vista del panel.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return; // ya lo manejó otro componente (p. ej. el editor)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen(true);

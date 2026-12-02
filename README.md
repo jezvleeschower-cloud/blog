@@ -52,6 +52,16 @@ Se carga como módulo aparte (los visitantes no lo descargan). Vistas: Métricas
 - Buscador rápido `Ctrl+K`; barra lateral contraíble (se recuerda) y menú móvil.
 - Gráficas en SVG propio con paleta validada para daltonismo en modo claro y oscuro, tooltip y vista de tabla.
 
+### Editor de posts (TipTap)
+- WYSIWYG con barra fija: deshacer/rehacer, párrafo y H1–H4, negrita, cursiva, subrayado, tachado, código en línea, color de texto, resaltado, listas (viñetas, numeradas y de tareas), alineación, cita, bloque de código con resaltado (lowlight), enlace, imagen, tabla, línea horizontal y quitar formato. Contador de palabras y caracteres.
+- Atajos: `Ctrl+B/I/U`, `Ctrl+Shift+S` (tachado), `Ctrl+E` (código), `Ctrl+K` (enlace), `Ctrl+Shift+L/E/R/J` (alineación), `Ctrl+Alt+1…4` (títulos), `Ctrl+S` (guardar) y atajos Markdown (`## `, `- `, `1. `, `[ ] `, `> `, ` ``` `).
+- Imágenes: desde Media (elegir o subir) o pegando/arrastrando un archivo, que se sube a Media automáticamente.
+- Se guarda el documento en JSON (`content`) para editarlo sin pérdidas y el HTML (`content_html`) para el sitio público, saneado en el servidor y otra vez en el navegador.
+- Como el backend no permite `style`, la alineación, el color y el resaltado se guardan como **clases** de una paleta fija (`text-center`, `tc-red`, `hl-yellow`); cualquier otro valor se descarta.
+- Enlaces: solo `http(s)`, `mailto:` y rutas internas.
+- **Autoguardado** cada 4 s sin cambios, solo para borradores ya guardados una vez (un post publicado se guarda a mano para no publicar cambios a medias). Lo que se escribe durante un guardado no se pierde.
+- El editor se descarga solo al abrir un post (chunk aparte).
+
 ## Pruebas y calidad
 ```bash
 cd backend && pytest -v        # no requiere PostgreSQL (usa SQLite en memoria)

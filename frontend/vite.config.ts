@@ -14,6 +14,7 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       proxy: Object.fromEntries(proxied.map((p) => [p, { target, changeOrigin: true }])),
     },
-    build: { sourcemap: false, target: "es2022" },
+    // El chunk del editor (TipTap + ProseMirror, ~160 KB gzip) se carga solo al editar un post.
+    build: { sourcemap: false, target: "es2022", chunkSizeWarningLimit: 600 },
   };
 });

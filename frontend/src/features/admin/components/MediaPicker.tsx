@@ -67,7 +67,9 @@ export function MediaPickerDialog({ open, onClose, onPick }: { open: boolean; on
   return (
     <Modal open={open} title="Elegir imagen" onClose={onClose} wide>
       <div className="toolbar">
-        <input className="input" type="search" placeholder="Buscar por nombre…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar imágenes" />
+        <input className="input" type="search" placeholder="Buscar por nombre…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar imágenes"
+          // Este diálogo puede estar dentro del formulario del post: Enter no debe enviarlo.
+          onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} />
         <label className="btn btn-primary">
           {upload.isPending ? "Subiendo…" : "Subir imagen"}
           <input
