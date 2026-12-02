@@ -7,7 +7,7 @@ dist/
 .pytest_cache/
 .ruff_cache/
 
-data/
-services/
+/data/
+/services/
 .env.prod
 infra/metrics/bootstrap.prod.yaml
