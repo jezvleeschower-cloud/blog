@@ -25,7 +25,9 @@ def test_url_must_be_http(client, auth):
 
 def test_patch_and_clear_url(client, auth):
     p = mk(client, auth, demo_url="https://ejemplo.com").json()
-    r = client.patch(f"/admin/projects/{p['id']}", json={"demo_url": None, "title": "Nuevo"}, headers=auth)
+    r = client.patch(
+        f"/admin/projects/{p['id']}", json={"demo_url": None, "title": "Nuevo"}, headers=auth
+    )
     assert r.status_code == 200
     assert r.json()["demo_url"] is None and r.json()["title"] == "Nuevo"
 
@@ -40,9 +42,15 @@ def test_reorder(client, auth):
 
 def test_reorder_rejects_duplicates_and_unknown(client, auth):
     a = mk(client, auth).json()["id"]
-    assert client.post("/admin/projects/reorder", json={"ids": [a, a]}, headers=auth).status_code == 422
+    assert (
+        client.post("/admin/projects/reorder", json={"ids": [a, a]}, headers=auth).status_code
+        == 422
+    )
     other = "00000000-0000-0000-0000-000000000000"
-    assert client.post("/admin/projects/reorder", json={"ids": [a, other]}, headers=auth).status_code == 422
+    assert (
+        client.post("/admin/projects/reorder", json={"ids": [a, other]}, headers=auth).status_code
+        == 422
+    )
 
 
 def test_public_hides_invisible(client, auth):

@@ -19,7 +19,9 @@ class ProjectRepository:
     def get_many(self, ids: list[uuid.UUID]) -> list[Project]:
         return list(self.db.scalars(select(Project).where(Project.id.in_(ids))))
 
-    def list(self, pg: PageParams, q: str | None, visible: bool | None) -> tuple[list[Project], int]:
+    def list(
+        self, pg: PageParams, q: str | None, visible: bool | None
+    ) -> tuple[list[Project], int]:
         stmt = select(Project)
         if q:
             stmt = stmt.where(Project.title.ilike(f"%{escape_like(q)}%", escape="\\"))
@@ -31,8 +33,10 @@ class ProjectRepository:
 
     def all_visible(self, limit: int = 200) -> list[Project]:
         stmt = (
-            select(Project).where(Project.visible.is_(True))
-            .order_by(Project.sort_order, Project.created_at.desc(), Project.id).limit(limit)
+            select(Project)
+            .where(Project.visible.is_(True))
+            .order_by(Project.sort_order, Project.created_at.desc(), Project.id)
+            .limit(limit)
         )
         return list(self.db.scalars(stmt))
 

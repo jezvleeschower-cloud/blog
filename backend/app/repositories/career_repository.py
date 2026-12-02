@@ -38,8 +38,10 @@ class CareerRepository:
 
     def all_visible(self, limit: int = 200) -> list[CareerEntry]:
         stmt = (
-            select(CareerEntry).where(CareerEntry.visible.is_(True))
-            .order_by(CareerEntry.start_date.desc(), CareerEntry.id).limit(limit)
+            select(CareerEntry)
+            .where(CareerEntry.visible.is_(True))
+            .order_by(CareerEntry.start_date.desc(), CareerEntry.id)
+            .limit(limit)
         )
         return list(self.db.scalars(stmt))
 

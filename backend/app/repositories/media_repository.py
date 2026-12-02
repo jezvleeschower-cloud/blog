@@ -25,13 +25,17 @@ class MediaRepository:
         if q:
             stmt = stmt.where(Media.original_name.ilike(f"%{escape_like(q)}%", escape="\\"))
         total = self.db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-        stmt = stmt.order_by(Media.created_at.desc(), Media.id).offset(pg.offset).limit(pg.page_size)
+        stmt = (
+            stmt.order_by(Media.created_at.desc(), Media.id).offset(pg.offset).limit(pg.page_size)
+        )
         return list(self.db.scalars(stmt)), total
 
     def in_use(self, media_id: uuid.UUID) -> bool:
         """¿Se usa como portada de un post, imagen de un proyecto o en los ajustes?"""
         if self.db.scalar(
-            select(Post.id).where(Post.cover_media_id == media_id, Post.deleted_at.is_(None)).limit(1)
+            select(Post.id)
+            .where(Post.cover_media_id == media_id, Post.deleted_at.is_(None))
+            .limit(1)
         ):
             return True
         if self.db.scalar(select(Project.id).where(Project.image_media_id == media_id).limit(1)):

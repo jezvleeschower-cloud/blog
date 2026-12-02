@@ -1,5 +1,6 @@
 """Limitador de ventana deslizante en memoria (suficiente para 1 instancia).
 Si se escala a varias instancias, sustituir por Redis."""
+
 import time
 from collections import defaultdict, deque
 from threading import Lock

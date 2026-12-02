@@ -6,3 +6,7 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff.lint.per-file-ignores]
+# Contenido de ejemplo (HTML de los posts): no es código
+"scripts/seed_demo.py" = ["E501"]

@@ -24,7 +24,7 @@ class ProjectUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
     technologies: list[ShortText] | None = Field(default=None, max_length=20)
-    demo_url: HttpUrlStr | None = None      # null explícito = quitar
+    demo_url: HttpUrlStr | None = None  # null explícito = quitar
     repo_url: HttpUrlStr | None = None
     image_media_id: uuid.UUID | None = None
     sort_order: int | None = Field(default=None, ge=0)

@@ -3,6 +3,7 @@
 Lista blanca estricta: nada de <script>, <style>, <iframe>, manejadores on*, ni `style`.
 Alineación/color/resaltado deben expresarse con `class` (el editor lo hará así, fase 7).
 """
+
 import math
 import re
 import unicodedata
@@ -11,18 +12,56 @@ from collections.abc import Callable
 import bleach
 
 ALLOWED_TAGS = {
-    "p", "br", "hr", "h1", "h2", "h3", "h4", "strong", "b", "em", "i", "u", "s", "del", "mark",
-    "blockquote", "ul", "ol", "li", "code", "pre", "a", "img", "span",
-    "table", "thead", "tbody", "tr", "th", "td",
+    "p",
+    "br",
+    "hr",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "strong",
+    "b",
+    "em",
+    "i",
+    "u",
+    "s",
+    "del",
+    "mark",
+    "blockquote",
+    "ul",
+    "ol",
+    "li",
+    "code",
+    "pre",
+    "a",
+    "img",
+    "span",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td",
 }
 _CLASS = {"class"}
 _ATTRS = {
     "a": {"href", "title", "target"},
     "img": {"src", "alt", "title", "width", "height"},
-    "p": _CLASS, "h1": _CLASS, "h2": _CLASS, "h3": _CLASS, "h4": _CLASS,
-    "span": _CLASS, "mark": _CLASS, "code": _CLASS, "pre": _CLASS, "blockquote": _CLASS,
-    "ul": {"class", "data-type"}, "li": {"data-checked"}, "ol": {"start"},
-    "th": {"colspan", "rowspan"}, "td": {"colspan", "rowspan"},
+    "p": _CLASS,
+    "h1": _CLASS,
+    "h2": _CLASS,
+    "h3": _CLASS,
+    "h4": _CLASS,
+    "span": _CLASS,
+    "mark": _CLASS,
+    "code": _CLASS,
+    "pre": _CLASS,
+    "blockquote": _CLASS,
+    "ul": {"class", "data-type"},
+    "li": {"data-checked"},
+    "ol": {"start"},
+    "th": {"colspan", "rowspan"},
+    "td": {"colspan", "rowspan"},
 }
 ALLOWED_ATTRIBUTES = {tag: sorted(attrs) for tag, attrs in _ATTRS.items()}
 ALLOWED_SCHEMES = ["http", "https", "mailto"]  # bloquea javascript: y data:

@@ -21,6 +21,12 @@ def refresh(body: RefreshRequest, service: Service):
     return service.refresh(body.refresh_token)
 
 
+@router.post("/logout", status_code=204)
+def logout(user: CurrentAdmin, service: Service):
+    """Revoca todos los tokens del usuario (en todos los dispositivos)."""
+    service.logout(user)
+
+
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentAdmin):
     return user

@@ -1,4 +1,5 @@
 """Fábricas de los clientes externos. Los tests las reemplazan con dependency_overrides."""
+
 from typing import Annotated
 
 from fastapi import Depends

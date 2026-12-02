@@ -1,4 +1,5 @@
 """Logging estructurado en JSON a stdout."""
+
 import json
 import logging
 from datetime import UTC, datetime

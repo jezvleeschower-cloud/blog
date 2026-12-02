@@ -7,4 +7,14 @@ from app.models.site_build import SiteBuild
 from app.models.tag import Tag
 from app.models.user import User
 
-__all__ = ["CareerEntry", "Media", "Post", "Project", "Setting", "SiteBuild", "Tag", "User", "post_tags"]
+__all__ = [
+    "CareerEntry",
+    "Media",
+    "Post",
+    "Project",
+    "Setting",
+    "SiteBuild",
+    "Tag",
+    "User",
+    "post_tags",
+]

@@ -1,4 +1,5 @@
 """Errores de dominio y formato de respuesta uniforme: {"error": {code, message, details}}."""
+
 import logging
 
 from fastapi import FastAPI, Request
@@ -90,11 +91,13 @@ class UnsupportedMediaError(AppError):
 
 class IntegrationError(AppError):
     """El servicio externo respondió con error o devolvió algo inesperado."""
+
     status_code = 502
     code = "integration_error"
 
 
 class IntegrationUnavailable(AppError):
     """El servicio externo no responde (apagado, red o tiempo agotado)."""
+
     status_code = 503
     code = "integration_unavailable"

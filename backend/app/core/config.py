@@ -1,6 +1,8 @@
 """Configuración centralizada: todo viene de variables de entorno (.env)."""
+
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,7 +22,7 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:5173"]
 
-    login_rate_limit: int = 5            # intentos...
+    login_rate_limit: int = 5  # intentos...
     login_rate_window_seconds: int = 60  # ...por ventana, por IP
 
     upload_dir: str = "uploads"
@@ -41,6 +43,29 @@ class Settings(BaseSettings):
     # Zona horaria en la que se interpretan las fechas del panel (la misma del sitio en métricas)
     metrics_timezone: str = "America/Mexico_City"
     site_engine: str = "astro"
+
+    @model_validator(mode="after")
+    def _check_production(self) -> "Settings":
+        """En producción no se arranca con secretos débiles o de ejemplo."""
+        if self.environment != "production":
+            return self
+        problems = []
+        weak = ("cambia", "change", "secret", "dev")
+        if len(self.jwt_secret) < 32 or any(w in self.jwt_secret.lower() for w in weak):
+            problems.append("JWT_SECRET debe tener 32+ caracteres aleatorios")
+        if any(w in self.database_url.lower() for w in ("cambia-esto", ":blog@")):
+            problems.append("POSTGRES_PASSWORD/DATABASE_URL usan la contraseña de ejemplo")
+        if self.admin_password and (
+            len(self.admin_password) < 12 or "cambia" in self.admin_password.lower()
+        ):
+            problems.append("ADMIN_PASSWORD es débil o es la de ejemplo")
+        if self.metrics_admin_key in ("", "dev-admin-key"):
+            problems.append("METRICS_ADMIN_KEY es la de desarrollo")
+        if any("localhost" in o or "127.0.0.1" in o for o in self.cors_origins):
+            problems.append("CORS_ORIGINS no debe incluir localhost")
+        if problems:
+            raise ValueError("Configuración insegura para producción: " + "; ".join(problems))
+        return self
 
 
 @lru_cache

@@ -114,6 +114,10 @@ def test_unknown_tag_or_cover_rejected(client, auth):
 
 
 def test_admin_endpoints_require_auth(client):
-    for method, url in (("get", "/admin/posts"), ("post", "/admin/posts"),
-                        ("get", "/admin/tags"), ("get", "/admin/media")):
+    for method, url in (
+        ("get", "/admin/posts"),
+        ("post", "/admin/posts"),
+        ("get", "/admin/tags"),
+        ("get", "/admin/media"),
+    ):
         assert getattr(client, method)(url).status_code == 401

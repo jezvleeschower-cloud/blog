@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 
 from app.api.deps import CareerSvc, PostSvc, ProjectSvc, SearchSvc, SettingsSvc
-from app.core.pagination import Pagination, make_page
 from app.core.config import get_settings
+from app.core.pagination import Pagination, make_page
 from app.schemas.career import CareerPublic
 from app.schemas.common import Page
 from app.schemas.integrations import PublicConfig

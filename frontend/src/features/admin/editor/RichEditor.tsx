@@ -50,7 +50,10 @@ export default function RichEditor({ initialJson, initialHtml, onChange, ariaLab
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
-  const hasJson = initialJson && (initialJson as JSONContent).type === "doc";
+  // Solo se usa el JSON si es un documento con contenido: el backend pone por defecto un doc
+  // vacío y los posts creados con solo HTML (API, seed, editor antiguo) se cargarían en blanco.
+  const doc = initialJson as JSONContent | null;
+  const hasJson = !!doc && doc.type === "doc" && Array.isArray(doc.content) && doc.content.length > 0;
 
   const editor = useEditor({
     extensions: [

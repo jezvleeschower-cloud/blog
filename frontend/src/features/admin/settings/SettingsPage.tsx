@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,6 +9,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { MediaPicker } from "../components/MediaPicker";
 import { Field, PageHeader, aria, errorMessage } from "../components/ui";
 import { adminApi } from "../lib/adminApi";
+import { session } from "../lib/session";
 import type { AllSettings, Media } from "../lib/types";
 import { BuildsPanel } from "./BuildsPanel";
 
@@ -250,7 +250,6 @@ const passwordSchema = z
 
 function AccountForms() {
   const { user, setUser } = useAuth();
-  const [pwDone, setPwDone] = useState(false);
   const profile = useForm({ resolver: zodResolver(profileSchema), defaultValues: { email: user?.email ?? "", current_password: "" } });
   const pw = useForm({ resolver: zodResolver(passwordSchema), defaultValues: { current_password: "", new_password: "", confirm: "" } });
 
@@ -268,8 +267,9 @@ function AccountForms() {
     try {
       await adminApi.settings.password({ current_password: v.current_password, new_password: v.new_password });
       pw.reset();
-      setPwDone(true);
-      toast.success("Contraseña cambiada");
+      // El servidor cerró todas las sesiones (también esta): se vuelve al login.
+      toast.success("Contraseña cambiada. Inicia sesión con la nueva.");
+      session.clear();
     } catch (e) {
       toast.error(errorMessage(e));
     }
@@ -300,7 +300,7 @@ function AccountForms() {
           <input type="password" autoComplete="new-password" className="input" {...aria("pw-conf", pw.formState.errors.confirm)} {...pw.register("confirm")} />
         </Field>
         <button className="btn btn-primary" disabled={pw.formState.isSubmitting}>Cambiar contraseña</button>
-        {pwDone && <p className="muted small">La próxima vez inicia sesión con la nueva contraseña.</p>}
+        <p className="muted small">Al cambiarla se cierran todas las sesiones abiertas.</p>
       </form>
     </div>
   );

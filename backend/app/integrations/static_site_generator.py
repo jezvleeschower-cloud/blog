@@ -6,6 +6,7 @@ claves concretas de `content_payload` (PARAGRAPH → `text`). `frozen_template` 
 Quarto (`theme`, `layout_structure`); Astro/Hugo lo ignoran. Estados vistos: PENDING,
 GENERATING, COMPLETED, FAILED.
 """
+
 import uuid
 from dataclasses import dataclass
 from typing import Protocol
@@ -39,9 +40,17 @@ class SiteGenerator(Protocol):
     def health(self) -> bool: ...
 
 
-def build_payload(*, engine: str, template: str, title: str, slug: str, html: str,
-                  description: str = "", published_at: str | None = None,
-                  document_id: str | None = None) -> dict:
+def build_payload(
+    *,
+    engine: str,
+    template: str,
+    title: str,
+    slug: str,
+    html: str,
+    description: str = "",
+    published_at: str | None = None,
+    document_id: str | None = None,
+) -> dict:
     return {
         "document_id": document_id or slug,  # mismo id que usa el beacon de métricas
         "slug": slug,
@@ -52,12 +61,20 @@ def build_payload(*, engine: str, template: str, title: str, slug: str, html: st
         # El generador solo reconoce HEADING|PARAGRAPH|CODE|IMAGE|SECTION|QUOTE y descarta en
         # silencio cualquier otro tipo. PARAGRAPH.text se copia tal cual al .md (Markdown admite
         # HTML crudo), así que el HTML ya saneado del CMS viaja completo en un solo bloque.
-        "canvas_blocks": [{
-            "block_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"blog:{document_id or slug}:0")),
-            "block_type": "PARAGRAPH", "order_index": 0,
-            "content_payload": {"text": html}, "style_config": None,
-        }],
-        "metadata_values": {"title": title, "description": description, "published_at": published_at},
+        "canvas_blocks": [
+            {
+                "block_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"blog:{document_id or slug}:0")),
+                "block_type": "PARAGRAPH",
+                "order_index": 0,
+                "content_payload": {"text": html},
+                "style_config": None,
+            }
+        ],
+        "metadata_values": {
+            "title": title,
+            "description": description,
+            "published_at": published_at,
+        },
     }
 
 
@@ -66,7 +83,9 @@ class HttpSiteGenerator:
         self.client = client or httpx.Client(base_url=base_url, timeout=timeout)
 
     def create_page(self, payload: dict) -> PageResult:
-        data = json_body(request(self.client, SERVICE, "POST", "/api/v1/pages", json=payload), SERVICE)
+        data = json_body(
+            request(self.client, SERVICE, "POST", "/api/v1/pages", json=payload), SERVICE
+        )
         page_id, build_id = data.get("page_id"), data.get("build_id")
         return PageResult(
             str(page_id) if page_id else None,
@@ -78,7 +97,9 @@ class HttpSiteGenerator:
         path = f"/api/v1/builds/{quote(build_id, safe='')}"
         data = json_body(request(self.client, SERVICE, "GET", path), SERVICE)
         err = data.get("error_message")
-        return BuildInfo(build_id, str(data.get("status", "PENDING")).upper(), str(err) if err else None)
+        return BuildInfo(
+            build_id, str(data.get("status", "PENDING")).upper(), str(err) if err else None
+        )
 
     def health(self) -> bool:
         try:

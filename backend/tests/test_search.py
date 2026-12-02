@@ -15,8 +15,13 @@ def test_empty_result_shape(client):
 
 
 def test_post_hit_in_body_has_valid_offsets(client, auth):
-    make_post(client, auth, title="Sobre FastAPI", status="published",
-              content_html="<p>Aprendiendo a usar Dependencias en el backend.</p>")
+    make_post(
+        client,
+        auth,
+        title="Sobre FastAPI",
+        status="published",
+        content_html="<p>Aprendiendo a usar Dependencias en el backend.</p>",
+    )
     d = search(client, "dependencias").json()
     hit = d["sections"]["posts"][0]
     assert hit["field"] == "content" and hit["ref"] == "sobre-fastapi"
@@ -45,8 +50,17 @@ def test_special_characters_are_literal(client, auth):
 def test_projects_and_career_sections(client, auth):
     client.post("/admin/projects", json={"title": "Bot", "technologies": ["Rust"]}, headers=auth)
     client.post("/admin/projects", json={"title": "Oculto Rust", "visible": False}, headers=auth)
-    client.post("/admin/career", json={"type": "work", "organization": "ACME", "role": "Dev",
-                                       "start_date": "2022-01-01", "description": "Trabajé con Rust"}, headers=auth)
+    client.post(
+        "/admin/career",
+        json={
+            "type": "work",
+            "organization": "ACME",
+            "role": "Dev",
+            "start_date": "2022-01-01",
+            "description": "Trabajé con Rust",
+        },
+        headers=auth,
+    )
     d = search(client, "rust").json()
     assert d["total"] == 2
     assert d["sections"]["projects"][0]["field"] == "technologies"

@@ -26,6 +26,7 @@ class PostCreate(BaseModel):
 
 class PostUpdate(BaseModel):
     """Actualización parcial: solo se aplican los campos enviados."""
+
     model_config = ConfigDict(str_strip_whitespace=True)
     title: str | None = Field(default=None, min_length=1, max_length=200)
     slug: str | None = Field(default=None, max_length=200, pattern=SLUG_PATTERN)

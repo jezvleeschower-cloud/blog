@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -23,7 +24,21 @@ from app.core.logging import setup_logging
 def create_app() -> FastAPI:
     settings = get_settings()
     setup_logging()
-    app = FastAPI(title=settings.app_name, version="0.4.0")
+    if len(settings.jwt_secret) < 32:
+        # En producción la configuración ya lo rechaza; en desarrollo solo se avisa.
+        logging.getLogger("app").warning(
+            "JWT_SECRET tiene menos de 32 caracteres. Genera uno con: "
+            'python -c "import secrets; print(secrets.token_urlsafe(48))"'
+        )
+    prod = settings.environment == "production"
+    # En producción no se publica la documentación interactiva ni el esquema OpenAPI.
+    app = FastAPI(
+        title=settings.app_name,
+        version="1.0.0",
+        docs_url=None if prod else "/docs",
+        redoc_url=None if prod else "/redoc",
+        openapi_url=None if prod else "/openapi.json",
+    )
 
     app.add_middleware(
         CORSMiddleware,
@@ -38,13 +53,22 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        if request.url.path.startswith(("/admin", "/auth")):
+            response.headers.setdefault("Cache-Control", "no-store")  # datos privados
         return response
 
     register_exception_handlers(app)
     for router in (
-        auth.router, admin_posts.router, admin_tags.router, admin_media.router,
-        admin_projects.router, admin_career.router, admin_settings.router,
-        admin_integrations.router, public.router,
+        auth.router,
+        admin_posts.router,
+        admin_tags.router,
+        admin_media.router,
+        admin_projects.router,
+        admin_career.router,
+        admin_settings.router,
+        admin_integrations.router,
+        public.router,
     ):
         app.include_router(router)
 

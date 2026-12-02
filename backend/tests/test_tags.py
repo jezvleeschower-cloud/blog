@@ -9,7 +9,9 @@ def test_create_tag_and_conflicts(client, auth):
     r = new_tag(client, auth, color="#FF0000")
     assert r.status_code == 201
     assert r.json()["slug"] == "python" and r.json()["color"] == "#ff0000"
-    assert new_tag(client, auth, name="python").status_code == 409  # nombre repetido sin importar mayúsculas
+    assert (
+        new_tag(client, auth, name="python").status_code == 409
+    )  # nombre repetido sin importar mayúsculas
 
 
 def test_invalid_color_rejected(client, auth):

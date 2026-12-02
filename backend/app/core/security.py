@@ -1,4 +1,5 @@
 """Hash de contraseñas (argon2id) y tokens JWT (access + refresh)."""
+
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
@@ -23,7 +24,7 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_token(subject: str, token_type: TokenType) -> str:
+def create_token(subject: str, token_type: TokenType, version: int = 0) -> str:
     s = get_settings()
     delta = (
         timedelta(minutes=s.access_token_minutes)
@@ -31,14 +32,24 @@ def create_token(subject: str, token_type: TokenType) -> str:
         else timedelta(days=s.refresh_token_days)
     )
     now = datetime.now(UTC)
-    payload = {"sub": subject, "type": token_type, "iat": now, "exp": now + delta}
+    # "ver" = users.token_version al emitirlo: si cambia (logout, cambio de contraseña),
+    # todos los tokens anteriores dejan de valer aunque no hayan expirado.
+    payload = {"sub": subject, "type": token_type, "ver": version, "iat": now, "exp": now + delta}
     return jwt.encode(payload, s.jwt_secret, algorithm=s.jwt_algorithm)
 
 
-def decode_token(token: str, expected_type: TokenType) -> str:
-    """Devuelve el `sub` o lanza jwt.PyJWTError si es inválido, expiró o es del tipo incorrecto."""
+def decode_token(token: str, expected_type: TokenType) -> tuple[str, int]:
+    """Devuelve (sub, ver). Lanza jwt.PyJWTError si es inválido, expiró o es de otro tipo."""
     s = get_settings()
-    payload = jwt.decode(token, s.jwt_secret, algorithms=[s.jwt_algorithm])
+    payload = jwt.decode(
+        token,
+        s.jwt_secret,
+        algorithms=[s.jwt_algorithm],
+        options={"require": ["sub", "exp", "type"]},
+    )
     if payload.get("type") != expected_type:
         raise jwt.InvalidTokenError("Tipo de token incorrecto")
-    return payload["sub"]
+    ver = payload.get("ver", 0)
+    if not isinstance(ver, int):
+        raise jwt.InvalidTokenError("Versión de token inválida")
+    return payload["sub"], ver

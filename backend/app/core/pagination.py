@@ -28,7 +28,13 @@ Pagination = Annotated[PageParams, Depends(page_params)]
 def make_page(items: list, total: int, pg: PageParams) -> dict:
     """Devuelve un dict; FastAPI lo valida contra Page[T] (con from_attributes)."""
     pages = ceil(total / pg.page_size) if total else 0
-    return {"items": items, "total": total, "page": pg.page, "page_size": pg.page_size, "pages": pages}
+    return {
+        "items": items,
+        "total": total,
+        "page": pg.page,
+        "page_size": pg.page_size,
+        "pages": pages,
+    }
 
 
 def escape_like(q: str) -> str:

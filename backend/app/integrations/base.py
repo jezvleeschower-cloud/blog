@@ -1,11 +1,15 @@
 """Utilidades comunes de los clientes HTTP de servicios externos."""
+
 import httpx
 
 from app.core.errors import IntegrationError, IntegrationUnavailable
 
 
 def request(client: httpx.Client, service: str, method: str, url: str, **kw) -> httpx.Response:
-    """Ejecuta la petición y traduce los fallos de red/HTTP a errores de la app (sin filtrar detalles internos)."""
+    """Ejecuta la petición y traduce fallos de red/HTTP a errores de la app.
+
+    Nunca reenvía al cliente detalles internos del servicio externo.
+    """
     try:
         resp = client.request(method, url, **kw)
     except httpx.TimeoutException as exc:

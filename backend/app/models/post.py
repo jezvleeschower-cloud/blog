@@ -37,6 +37,4 @@ class Post(TimestampMixin, Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
 
     cover: Mapped[Media | None] = relationship(lazy="selectin")
-    tags: Mapped[list[Tag]] = relationship(
-        secondary=post_tags, lazy="selectin", order_by=Tag.name
-    )
+    tags: Mapped[list[Tag]] = relationship(secondary=post_tags, lazy="selectin", order_by=Tag.name)

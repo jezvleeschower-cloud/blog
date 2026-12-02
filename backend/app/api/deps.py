@@ -28,12 +28,15 @@ def get_current_user(
     if creds is None:
         raise UnauthorizedError("Falta el token de acceso")
     try:
-        user_id = uuid.UUID(decode_token(creds.credentials, "access"))
+        sub_, ver = decode_token(creds.credentials, "access")
+        user_id = uuid.UUID(sub_)
     except (jwt.PyJWTError, ValueError):
         raise UnauthorizedError("Token inválido o expirado") from None
     user = UserRepository(db).get_by_id(user_id)
     if not user or not user.is_active:
         raise UnauthorizedError("Usuario no disponible")
+    if ver != user.token_version:
+        raise UnauthorizedError("La sesión fue cerrada; inicia sesión de nuevo")
     return user
 
 

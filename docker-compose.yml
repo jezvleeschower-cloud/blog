@@ -20,8 +20,10 @@ services:
       postgres: { condition: service_healthy }
     ports: ["8080:8080"]
     volumes: [uploads:/app/uploads]
+    # SEED_DEMO=true en el .env crea contenido de ejemplo al arrancar (idempotente)
     command: >
       sh -c "alembic upgrade head && python -m scripts.seed &&
+             if [ \"$$SEED_DEMO\" = true ]; then python -m scripts.seed_demo; fi &&
              uvicorn app.main:app --host 0.0.0.0 --port 8080"
 
   mongo:
@@ -55,6 +57,8 @@ services:
   frontend:
     build: ./frontend
     depends_on: [backend]
+    environment:
+      METRICS_PUBLIC_URL: ${METRICS_PUBLIC_URL}  # se permite en la CSP (connect-src)
     ports: ["5173:80"]
 
 volumes:
