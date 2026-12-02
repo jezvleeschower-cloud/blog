@@ -44,3 +44,5 @@ class IntegrationHealth(BaseModel):
 class PublicConfig(BaseModel):
     """Lo que el frontend público necesita saber (sin secretos)."""
     metrics_beacon_url: str
+    metrics_beacon_key: str  # clave pública del canal beacon; vacía = beacon desactivado
+    metrics_site: str

@@ -17,7 +17,9 @@ Docker + Docker Compose (o Python 3.11+ y PostgreSQL 16 para correr sin Docker).
 cp .env.example .env      # edita JWT_SECRET, POSTGRES_PASSWORD y ADMIN_PASSWORD (min. 12 caracteres)
 docker compose up --build
 ```
-Esto aplica las migraciones, crea el admin y levanta la API en http://localhost:8080 (docs en `/docs`).
+Esto aplica las migraciones, crea el admin y levanta:
+- **Sitio público** (React): http://localhost:5173
+- **API**: http://localhost:8080 (docs en `/docs`)
 
 ## Arranque local (sin Docker)
 ```bash
@@ -30,6 +32,16 @@ python -m scripts.seed
 uvicorn app.main:app --reload --port 8080
 ```
 Nota: dentro de Docker el host de la BD es `postgres`; fuera de Docker usa `localhost`.
+
+## Frontend en desarrollo (sin Docker)
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173 — reenvía /public, /media, /auth y /admin al backend :8080
+npm run build      # comprobación de tipos + build de producción
+```
+Vistas públicas: `/` (blog con búsqueda, etiquetas y paginación), `/blog/:slug`, `/proyectos`, `/carrera`, `/sobre-mi` y `/grep` (atajo de teclado `/`).
+El HTML de cada post se vuelve a sanear en el navegador con DOMPurify y el código se resalta con highlight.js (carga diferida).
 
 ## Pruebas y calidad
 ```bash
@@ -67,7 +79,7 @@ docker compose --profile integrations up --build
 | PATCH | `/admin/settings/profile` (correo) · POST `/admin/settings/password` — piden la contraseña actual, con límite de intentos | admin |
 | GET | `/public/projects` · `/public/career` · `/public/about` | público |
 | GET | `/public/search?q=` — buscador global tipo `grep` (publicaciones, proyectos, carrera) con fragmento y posiciones `[inicio, fin)` para resaltar | público |
-| GET | `/public/config` — URL del beacon de métricas (sin secretos) | público |
+| GET | `/public/config` — URL, clave **pública** y sitio del beacon de métricas (sin secretos) | público |
 | POST/GET | `/admin/site/builds` · GET `/admin/site/builds/{id}` — compilar un post publicado o una sección (`about`/`projects`/`career`) con Astro; el estado se consulta al generador | admin |
 | GET | `/admin/metrics/posts/{id}` — vistas, visitantes únicos, tiempo medio y rebote (el `slug` es el `document_id`) · `/admin/integrations/health` | admin |
 
@@ -79,7 +91,12 @@ Notas de diseño:
 - El borrado de posts es lógico (`deleted_at`).
 
 
-## Fase 4 · Integraciones (supuestos a confirmar)
+## Métricas (beacon)
+El frontend envía `PAGEVIEW` en cada cambio de ruta y `ENGAGEMENT` (tiempo y scroll) al salir, con el mismo formato que el `beacon.js` oficial, a `POST /v1/collect` del servicio de métricas. Respeta Do Not Track / GPC.
+El sitio `blog` y su canal se registran con `infra/metrics/bootstrap.yaml`, que docker-compose monta en el contenedor (no se modifica el repo del profesor). Solo se aceptan eventos desde `http://localhost:5173`.
+⚠ `GET /api/v1/documents/{id}/metrics` del servicio devuelve **números fijos de ejemplo** (no lee eventos); los datos reales solo se pueden consultar por GraphQL (`/v1/query`).
+
+## Fase 4 · Integraciones
 Los clientes `httpx` están en `backend/app/integrations/` detrás de interfaces (`SiteGenerator`, `MetricsProvider`), así que los tests usan simulacros y no necesitan red. Los errores de red o de HTTP se traducen a `503`/`502` sin exponer detalles internos.
 
-El contrato (campos `document_id`, `slug`, `canvas_blocks[].block_type/content_payload`, `async_mode`, `GET /api/v1/builds/{id}`) está tomado del `openapi.json` real del generador. **Sigue pendiente de confirmar** el contenido interno de `frozen_template` y de `content_payload`, que el esquema deja como objeto libre: hoy se envía `{"name": "post"|"section"}` y un único bloque `html` con `{"html": ...}`. Todo está en `build_payload` (`static_site_generator.py`).
+Contrato verificado con compilaciones reales: `canvas_blocks[].block_type` es un enum (`HEADING`, `PARAGRAPH`, `CODE`, `IMAGE`, `SECTION`, `QUOTE`) y los tipos desconocidos se descartan en silencio. Se envía un solo bloque `PARAGRAPH` con `{"text": <HTML saneado>}`. `frozen_template` solo lo usa Quarto. Todo está en `build_payload` (`static_site_generator.py`).

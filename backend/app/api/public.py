@@ -57,4 +57,9 @@ def search(service: SearchSvc, q: Annotated[str, Query(min_length=2, max_length=
 @router.get("/config", response_model=PublicConfig)
 def public_config():
     """Datos públicos para el frontend: dónde enviar los eventos del beacon de métricas."""
-    return {"metrics_beacon_url": get_settings().metrics_public_url}
+    s = get_settings()
+    return {
+        "metrics_beacon_url": s.metrics_public_url,
+        "metrics_beacon_key": s.metrics_beacon_key,
+        "metrics_site": s.metrics_site,
+    }

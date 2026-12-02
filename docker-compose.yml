@@ -1,4 +1,4 @@
-# Fase 1-2: Postgres + backend. Los servicios del profesor van bajo el perfil "integrations"
+# Postgres + backend + frontend. Los servicios del profesor van bajo el perfil "integrations"
 # (requieren clonar los repos en ./services, ver README).
 services:
   postgres:
@@ -37,6 +37,11 @@ services:
       STORAGE: mongo
       MONGO_URI: mongodb://mongo:27017
       ADMIN_API_KEY: ${METRICS_ADMIN_KEY}
+      # Registro propio del blog (sitio "blog", origen del frontend) sin tocar su repo
+      BOOTSTRAP_FILE: config/blog-bootstrap.yaml
+      BLOG_BEACON_KEY: ${METRICS_BEACON_KEY}
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+    volumes: [./infra/metrics/bootstrap.yaml:/app/config/blog-bootstrap.yaml:ro]
     depends_on: [mongo]
     ports: ["8000:8000"]
 
@@ -46,6 +51,11 @@ services:
     environment: { PORT: "8001" }
     volumes: [./data/generator:/app/data, ./data/dist:/app/dist]
     ports: ["8001:8001"]
+
+  frontend:
+    build: ./frontend
+    depends_on: [backend]
+    ports: ["5173:80"]
 
 volumes:
   pgdata:

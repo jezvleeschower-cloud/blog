@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     metrics_admin_key: str = ""
     # URL del servicio de métricas visible desde el NAVEGADOR (el beacon envía los eventos directo)
     metrics_public_url: str = "http://localhost:8000"
+    # Clave PÚBLICA del canal beacon (va en el HTML, no es secreta) y slug del sitio en métricas
+    metrics_beacon_key: str = ""
+    metrics_site: str = "blog"
     site_engine: str = "astro"
 
 

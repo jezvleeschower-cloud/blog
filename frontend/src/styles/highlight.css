@@ -1,0 +1,12 @@
+/* Colores de highlight.js sobre el fondo oscuro de los bloques de código (igual en ambos temas). */
+.hljs-comment, .hljs-quote { color: #7d8799; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-built_in { color: #c792ea; }
+.hljs-string, .hljs-attr-value, .hljs-template-string, .hljs-regexp { color: #a5e075; }
+.hljs-number, .hljs-symbol, .hljs-bullet { color: #f78c6c; }
+.hljs-title, .hljs-title.function_, .hljs-section { color: #82aaff; }
+.hljs-title.class_, .hljs-type { color: #ffcb6b; }
+.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-property { color: #89ddff; }
+.hljs-tag, .hljs-name { color: #f07178; }
+.hljs-meta { color: #ffcb6b; }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }

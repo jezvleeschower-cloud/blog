@@ -130,7 +130,7 @@ def test_post_metrics_uses_slug(client, auth, met):
 
 def test_public_config_has_no_secrets(client):
     d = client.get("/public/config").json()
-    assert set(d) == {"metrics_beacon_url"}
+    assert set(d) == {"metrics_beacon_url", "metrics_beacon_key", "metrics_site"}
 
 
 # ---------- clientes HTTP (con transporte simulado, sin red) ----------

@@ -1,0 +1,28 @@
+# Registro del blog en el servicio `metrics-navigation` (del profesor).
+# No modifica su repositorio: docker-compose monta este archivo y apunta BOOTSTRAP_FILE aquí.
+# La clave pública del beacon viene de la variable BLOG_BEACON_KEY (= METRICS_BEACON_KEY del .env).
+sites:
+  - slug: blog
+    name: Blog profesional
+    type: propia
+    timezone: America/Mexico_City
+    retention_events_days: 90
+    retention_aggregates_months: 25
+    tags: [blog]
+    domains:
+      - host: localhost:5173
+        type: temporal
+        environment: local
+        canonical: true
+      - host: 127.0.0.1:5173
+        type: temporal
+        environment: local
+        canonical: false
+    channels:
+      - type: beacon
+        origin_mode: exact
+        origins:
+          - http://localhost:5173
+          - http://127.0.0.1:5173
+        environments: [local]
+        key_ref: env:BLOG_BEACON_KEY
