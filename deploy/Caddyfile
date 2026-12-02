@@ -1,0 +1,17 @@
+# Caddy: HTTPS automático (Let's Encrypt, con ZeroSSL de respaldo) y renovación sola.
+# SITE_DOMAIN viene del .env.prod (p. ej. 3-91-20-5.sslip.io o tu dominio propio).
+# Caddy ignora el X-Forwarded-For que mande el cliente y pone la IP real del visitante.
+# Opciones globales opcionales. En EC2 queda vacío (certificado real). Para probar en local:
+# CADDY_GLOBAL_OPTIONS=local_certs (certificado de una CA local).
+{
+	{$CADDY_GLOBAL_OPTIONS}
+}
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy frontend:80
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

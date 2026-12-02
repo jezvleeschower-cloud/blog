@@ -64,7 +64,7 @@ flowchart LR
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Pydantic v2, argon2, PyJWT, bleach, httpx |
 | Base de datos | PostgreSQL 16 |
 | Frontend | React 19, Vite, React Router, TanStack Query, React Hook Form + Zod, TipTap 3, DOMPurify, highlight.js |
-| Infraestructura | Docker Compose, nginx |
+| Infraestructura | Docker Compose, nginx, Caddy (HTTPS) · AWS EC2 |
 | Pruebas | pytest (87), Vitest + Testing Library (37) |
 
 ## Requisitos
@@ -124,6 +124,19 @@ cd frontend
 npm install
 npm run dev      # http://localhost:5173, reenvía /public /media /auth /admin al backend :8080
 ```
+
+### Despliegue en AWS EC2
+Guía completa paso a paso en **[docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)**. Resumen, en una instancia Ubuntu 24.04
+con los puertos 80/443 abiertos:
+
+```bash
+git clone https://github.com/jezvleeschower-cloud/blog.git && cd blog
+bash deploy/setup-ec2.sh          # una vez: Docker + swap (luego salir y volver a entrar)
+SEED_DEMO=true bash deploy/deploy.sh
+```
+
+`deploy.sh` genera los secretos, obtiene HTTPS automático con Caddy (dominio `<ip>.sslip.io` si no tienes
+uno propio) y levanta todo con `docker-compose.prod.yml`, donde solo Caddy publica puertos.
 
 ## Credenciales de prueba y datos de ejemplo
 

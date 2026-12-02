@@ -9,3 +9,5 @@ dist/
 
 data/
 services/
+.env.prod
+infra/metrics/bootstrap.prod.yaml

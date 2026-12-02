@@ -6,6 +6,19 @@ server {
     root /usr/share/nginx/html;
     server_tokens off;
 
+    # IP real del cliente: en producción Caddy (red interna de Docker) es el único que llega
+    # aquí y ya fija X-Forwarded-For con la IP del visitante (ignora la que mande el cliente).
+    # Sin esto, el límite de intentos de login vería a todos con la IP del proxy.
+    set_real_ip_from 10.0.0.0/8;
+    set_real_ip_from 172.16.0.0/12;
+    set_real_ip_from 192.168.0.0/16;
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
+
+    # DNS interno de Docker: permite resolver servicios opcionales al vuelo (sin que nginx
+    # falle al arrancar si el servicio de métricas no está levantado).
+    resolver 127.0.0.11 valid=30s ipv6=off;
+
     gzip on;
     gzip_comp_level 6;
     gzip_min_length 1024;
@@ -26,9 +39,20 @@ server {
     location ~ ^/(public|media|auth|admin)(/|$) {
         proxy_pass http://backend:8080;
         proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # Una sola IP (la ya validada arriba): el backend no puede ser engañado con una lista.
+        proxy_set_header X-Forwarded-For $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         client_max_body_size 6m;
+    }
+
+    # Beacon de métricas por el MISMO dominio: así el servicio metrics-navigation (y su GraphQL)
+    # no se expone a internet; solo se reenvía este endpoint de ingesta.
+    location = /v1/collect {
+        set $metrics_upstream http://metrics:8000;
+        proxy_pass $metrics_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        client_max_body_size 64k;
     }
 
     # Recursos con hash en el nombre: caché larga. (add_header en un location reemplaza los

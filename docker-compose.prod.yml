@@ -1,0 +1,107 @@
+# Producción (EC2). Uso: ./deploy/deploy.sh   (o, con .env.prod ya creado:
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build)
+#
+# Diferencias con docker-compose.yml (desarrollo):
+# - Solo Caddy publica puertos (80/443) y obtiene el certificado HTTPS solo.
+# - Postgres, Mongo, backend, métricas y generador NO son accesibles desde internet.
+# - El beacon entra por el mismo dominio (/v1/collect, vía nginx).
+# - Todo se reinicia solo (restart: unless-stopped) y los logs tienen tamaño máximo.
+name: blogprod
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    <<: *logging
+    restart: unless-stopped
+    depends_on: [frontend]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+      CADDY_GLOBAL_OPTIONS: ${CADDY_GLOBAL_OPTIONS:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  frontend:
+    build: ./frontend
+    <<: *logging
+    restart: unless-stopped
+    depends_on: [backend]
+    environment:
+      METRICS_PUBLIC_URL: ${METRICS_PUBLIC_URL}
+
+  backend:
+    build: ./backend
+    <<: *logging
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      # Confía en X-Forwarded-For: el backend solo es alcanzable desde nginx (red interna),
+      # que envía una única IP ya validada. Así el límite de intentos usa la IP del visitante.
+      FORWARDED_ALLOW_IPS: "*"
+    depends_on:
+      postgres: { condition: service_healthy }
+    volumes: [uploads:/app/uploads]
+    command: >
+      sh -c "alembic upgrade head && python -m scripts.seed &&
+             if [ \"$$SEED_DEMO\" = true ]; then python -m scripts.seed_demo; fi &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8080 --proxy-headers"
+
+  postgres:
+    image: postgres:16-alpine
+    <<: *logging
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      retries: 20
+
+  mongo:
+    image: mongo:7
+    <<: *logging
+    restart: unless-stopped
+    volumes: [mongodata:/data/db]
+
+  metrics:
+    build: ./services/metrics-navigation
+    <<: *logging
+    restart: unless-stopped
+    depends_on: [mongo]
+    environment:
+      APP_PORT: "8000"
+      APP_ENV: production
+      STORAGE: mongo
+      MONGO_URI: mongodb://mongo:27017
+      ADMIN_API_KEY: ${METRICS_ADMIN_KEY}
+      IP_HASH_SALT: ${METRICS_IP_SALT}
+      BOOTSTRAP_FILE: config/blog-bootstrap.yaml
+      BLOG_BEACON_KEY: ${METRICS_BEACON_KEY}
+      CORS_ORIGINS: ${PUBLIC_ORIGIN}
+    volumes: [./infra/metrics/bootstrap.prod.yaml:/app/config/blog-bootstrap.yaml:ro]
+
+  generator:
+    build: ./services/static-sites-generator
+    <<: *logging
+    restart: unless-stopped
+    environment: { PORT: "8001" }
+    volumes: [generator_data:/app/data, generator_dist:/app/dist]
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pgdata:
+  mongodata:
+  uploads:
+  generator_data:
+  generator_dist:
