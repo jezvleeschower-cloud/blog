@@ -21,6 +21,12 @@ const queryClient = new QueryClient({
 
 const router = createBrowserRouter([
   {
+    // Panel de administración: módulo aparte cargado bajo demanda.
+    path: "/panel/*",
+    lazy: async () => ({ Component: (await import("./features/admin/AdminApp")).default }),
+    errorElement: <RouteErrorPage />,
+  },
+  {
     element: <Layout />,
     errorElement: <RouteErrorPage />,
     children: [

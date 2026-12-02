@@ -28,6 +28,13 @@ class PostRepository:
         stmt = select(Post).where(Post.slug == slug, *self._public_filters(now))
         return self.db.scalar(stmt)
 
+    def by_slugs(self, slugs: list[str]) -> list[Post]:
+        """Posts (no borrados) cuyos slugs están en la lista; para cruzar rutas de métricas."""
+        if not slugs:
+            return []
+        stmt = select(Post).where(Post.slug.in_(slugs), Post.deleted_at.is_(None))
+        return list(self.db.scalars(stmt))
+
     def slug_exists(self, slug: str, exclude_id: uuid.UUID | None = None) -> bool:
         """Incluye posts borrados lógicamente: su slug sigue ocupado por el índice único."""
         stmt = select(Post.id).where(Post.slug == slug)

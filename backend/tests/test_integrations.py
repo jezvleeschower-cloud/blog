@@ -3,7 +3,10 @@ import pytest
 
 from app.api.integrations_deps import get_generator, get_metrics
 from app.core.errors import IntegrationUnavailable
-from app.integrations.metrics_navigation import DocumentMetrics, HttpMetrics
+from datetime import datetime, timezone
+
+from app.core.errors import IntegrationError, ValidationFailed
+from app.integrations.metrics_navigation import HttpMetrics, Point, Traffic
 from app.integrations.static_site_generator import (
     BuildInfo,
     HttpSiteGenerator,
@@ -34,10 +37,14 @@ class FakeGenerator:
 class FakeMetrics:
     def __init__(self):
         self.asked = []
+        self.by_path = [("/", 5), ("/blog/mi-post", 4), ("/blog/borrado", 3), ("/blog/", 1)]
 
-    def document_metrics(self, document_id):
-        self.asked.append(document_id)
-        return DocumentMetrics(views_total=10, unique_visitors=4, avg_dwell_time_sec=12.5, bounce_rate_bp=2550)
+    def traffic(self, site, start, end, granularity, path=None):
+        self.asked.append({"site": site, "start": start, "end": end, "gran": granularity, "path": path})
+        bucket = datetime(2026, 12, 1, 6, tzinfo=timezone.utc)
+        return Traffic(pageviews=13, sessions=6, unique_visitors=4, by_path=self.by_path,
+                       by_referrer=[("(directo)", 9), ("google.com", 4)],
+                       series=[Point(bucket, 13, 6)], completeness="COMPLETA", data_until=bucket)
 
     def health(self):
         return True
@@ -119,12 +126,40 @@ def test_generator_down_records_failure(client, auth, gen, met):
 
 
 # ---------- métricas ----------
-def test_post_metrics_uses_slug(client, auth, met):
+def test_metrics_overview_joins_posts(client, auth, met):
+    p = make_post(client, auth, title="Mi post", status="published").json()
+    r = client.get("/admin/metrics/overview?from=2026-11-01&to=2026-11-30", headers=auth)
+    assert r.status_code == 200
+    d = r.json()
+    assert d["totals"] == {"pageviews": 13, "sessions": 6, "unique_visitors": 4}
+    # solo posts que existen: "/blog/borrado" y "/blog/" no aparecen
+    assert d["top_posts"] == [{"post_id": p["id"], "slug": "mi-post", "title": "Mi post", "views": 4}]
+    assert d["top_pages"][0] == {"key": "/", "views": 5} and d["referrers"][1]["key"] == "google.com"
+    assert d["range"] == {"start": "2026-11-01", "end": "2026-11-30", "granularity": "day"}
+    q = met.asked[0]
+    # fechas inclusivas en la zona del sitio → [1 nov 00:00, 1 dic 00:00) hora de México
+    assert q["site"] == "blog" and q["path"] is None
+    assert q["start"].isoformat() == "2026-11-01T00:00:00-06:00" and q["end"].isoformat() == "2026-12-01T00:00:00-06:00"
+
+
+def test_metrics_range_validation(client, auth, met):
+    bad = ["from=2026-12-02&to=2026-12-01", "from=2025-01-01&to=2026-12-01",
+           "from=2026-11-01&to=2026-11-30&granularity=hour", "granularity=week", "from=ayer"]
+    for qs in bad:
+        assert client.get(f"/admin/metrics/overview?{qs}", headers=auth).status_code == 422, qs
+    assert met.asked == []
+    r = client.get("/admin/metrics/overview?granularity=hour", headers=auth).json()
+    assert r["range"]["granularity"] == "hour"
+    assert (met.asked[0]["end"] - met.asked[0]["start"]).days == 7
+
+
+def test_post_metrics_filters_by_path(client, auth, met):
     p = make_post(client, auth, title="Mi post", status="published").json()
     r = client.get(f"/admin/metrics/posts/{p['id']}", headers=auth)
     assert r.status_code == 200
     d = r.json()
-    assert met.asked == ["mi-post"] and d["views_total"] == 10 and d["bounce_rate_percent"] == 25.5
+    assert d["path"] == "/blog/mi-post" and met.asked[0]["path"] == "/blog/mi-post"
+    assert d["totals"]["pageviews"] == 13 and len(d["series"]) == 1
     assert client.get("/admin/metrics/posts/00000000-0000-0000-0000-000000000000", headers=auth).status_code == 404
 
 
@@ -172,15 +207,44 @@ def test_generator_client_error_mapping():
     assert e.value.status_code == 502
 
 
-def test_metrics_client_sends_admin_key_and_quotes_slug():
+def test_metrics_client_graphql_query_and_parsing():
     seen = {}
 
     def handler(req):
-        seen["path"] = req.url.raw_path.decode()
+        import json
+        seen["path"] = req.url.path
         seen["key"] = req.headers.get("x-admin-key")
-        return httpx.Response(200, json={"views_total": 3, "unique_visitors": 2,
-                                         "avg_dwell_time_sec": 1.5, "bounce_rate_bp": 5000})
+        seen["body"] = json.loads(req.read())
+        return httpx.Response(200, json={"data": {"trafico": {
+            "pageviews": 7, "sesiones": 2, "visitantesUnicosEstimados": 2,
+            "porRuta": [{"clave": "/blog/x", "valor": 2}], "porReferrer": [{"clave": "(directo)", "valor": 7}],
+            "serie": [{"cubo": "2026-12-01T06:00:00+00:00", "pageviews": 7, "sesiones": 2}],
+            "procedencia": {"completitud": "COMPLETA", "datosHasta": "2026-12-02T00:41:52.737000"},
+        }}})
     m = HttpMetrics("http://svc", "k", client=_client(handler, headers={"X-Admin-Key": "k"}))
-    out = m.document_metrics("../admin")
-    assert seen["path"] == "/api/v1/documents/..%2Fadmin/metrics" and seen["key"] == "k"
-    assert out.views_total == 3 and out.as_dict()["bounce_rate_percent"] == 50.0
+    start = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    out = m.traffic("blog", start, datetime(2026, 12, 1, tzinfo=timezone.utc), "hour", path="/blog/x")
+    assert seen["path"] == "/v1/query" and seen["key"] == "k"
+    v = seen["body"]["variables"]
+    # los valores van como variables, nunca concatenados en la consulta (sin inyección GraphQL)
+    assert v == {"sitio": "blog", "desde": start.isoformat(), "hasta": "2026-12-01T00:00:00+00:00",
+                 "grano": "HORA", "ruta": "/blog/x"}
+    assert "/blog/x" not in seen["body"]["query"]
+    assert (out.pageviews, out.sessions, out.unique_visitors) == (7, 2, 2)
+    assert out.by_path == [("/blog/x", 2)] and out.series[0].pageviews == 7 and out.completeness == "COMPLETA"
+
+
+def test_metrics_client_maps_graphql_errors():
+    def err(code):
+        return lambda r: httpx.Response(200, json={"data": None, "errors": [
+            {"message": "detalle interno", "extensions": {"code": code}}]})
+    now = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    with pytest.raises(ValidationFailed):
+        HttpMetrics("http://svc", client=_client(err("RANGO_INVALIDO"))).traffic("blog", now, now, "day")
+    for code in ("SITIO_NO_ENCONTRADO", "OTRO"):
+        with pytest.raises(IntegrationError) as e:
+            HttpMetrics("http://svc", client=_client(err(code))).traffic("blog", now, now, "day")
+        assert "detalle interno" not in e.value.message
+    bad = HttpMetrics("http://svc", client=_client(lambda r: httpx.Response(200, json={"data": {"trafico": {"serie": [{}]}}})))
+    with pytest.raises(IntegrationError):
+        bad.traffic("blog", now, now, "day")

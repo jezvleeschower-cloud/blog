@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     # Clave PÚBLICA del canal beacon (va en el HTML, no es secreta) y slug del sitio en métricas
     metrics_beacon_key: str = ""
     metrics_site: str = "blog"
+    # Zona horaria en la que se interpretan las fechas del panel (la misma del sitio en métricas)
+    metrics_timezone: str = "America/Mexico_City"
     site_engine: str = "astro"
 
 

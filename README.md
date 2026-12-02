@@ -19,6 +19,7 @@ docker compose up --build
 ```
 Esto aplica las migraciones, crea el admin y levanta:
 - **Sitio público** (React): http://localhost:5173
+- **Panel de administración**: http://localhost:5173/panel (correo y contraseña del admin del `.env`)
 - **API**: http://localhost:8080 (docs en `/docs`)
 
 ## Arranque local (sin Docker)
@@ -42,6 +43,14 @@ npm run build      # comprobación de tipos + build de producción
 ```
 Vistas públicas: `/` (blog con búsqueda, etiquetas y paginación), `/blog/:slug`, `/proyectos`, `/carrera`, `/sobre-mi` y `/grep` (atajo de teclado `/`).
 El HTML de cada post se vuelve a sanear en el navegador con DOMPurify y el código se resalta con highlight.js (carga diferida).
+
+### Panel (`/panel`)
+Se carga como módulo aparte (los visitantes no lo descargan). Vistas: Métricas, Posts, Proyectos, Carrera, Etiquetas, Media y Ajustes (sitio, sobre mí, redes, SEO, cuenta y generación del sitio estático).
+- Sesión: access token solo en memoria; refresh token en `sessionStorage` (se borra al cerrar la pestaña). Ante un 401 se renueva una vez y se reintenta.
+- Formularios con React Hook Form + Zod, avisos con `sonner`, confirmación antes de borrar.
+- Posts: tabla con búsqueda, filtros por estado/etiqueta, orden, paginación y acciones masivas (publicar, borrador, eliminar). `Ctrl+S` guarda.
+- Buscador rápido `Ctrl+K`; barra lateral contraíble (se recuerda) y menú móvil.
+- Gráficas en SVG propio con paleta validada para daltonismo en modo claro y oscuro, tooltip y vista de tabla.
 
 ## Pruebas y calidad
 ```bash
@@ -81,7 +90,8 @@ docker compose --profile integrations up --build
 | GET | `/public/search?q=` — buscador global tipo `grep` (publicaciones, proyectos, carrera) con fragmento y posiciones `[inicio, fin)` para resaltar | público |
 | GET | `/public/config` — URL, clave **pública** y sitio del beacon de métricas (sin secretos) | público |
 | POST/GET | `/admin/site/builds` · GET `/admin/site/builds/{id}` — compilar un post publicado o una sección (`about`/`projects`/`career`) con Astro; el estado se consulta al generador | admin |
-| GET | `/admin/metrics/posts/{id}` — vistas, visitantes únicos, tiempo medio y rebote (el `slug` es el `document_id`) · `/admin/integrations/health` | admin |
+| GET | `/admin/metrics/overview?from=&to=&granularity=day\|hour` — totales, serie temporal, páginas y posts más vistos, origen del tráfico (por defecto 30 días; por hora ≤ 7 días) | admin |
+| GET | `/admin/metrics/posts/{id}` — tráfico de la ruta `/blog/<slug>` con los mismos filtros · `/admin/integrations/health` | admin |
 
 Notas de diseño:
 - Un post `scheduled` aparece en lo público solo cuando llega su `published_at` (sin tareas en segundo plano).
@@ -94,7 +104,8 @@ Notas de diseño:
 ## Métricas (beacon)
 El frontend envía `PAGEVIEW` en cada cambio de ruta y `ENGAGEMENT` (tiempo y scroll) al salir, con el mismo formato que el `beacon.js` oficial, a `POST /v1/collect` del servicio de métricas. Respeta Do Not Track / GPC.
 El sitio `blog` y su canal se registran con `infra/metrics/bootstrap.yaml`, que docker-compose monta en el contenedor (no se modifica el repo del profesor). Solo se aceptan eventos desde `http://localhost:5173`.
-⚠ `GET /api/v1/documents/{id}/metrics` del servicio devuelve **números fijos de ejemplo** (no lee eventos); los datos reales solo se pueden consultar por GraphQL (`/v1/query`).
+El panel lee las métricas con la consulta GraphQL `trafico` (`POST /v1/query`), que calcula sobre los eventos reales; las variables (sitio, fechas, ruta) se envían como variables GraphQL, nunca concatenadas. No se usa `GET /api/v1/documents/{id}/metrics`: devuelve **números fijos de ejemplo**.
+Las fechas del panel se interpretan en `METRICS_TIMEZONE` (por defecto `America/Mexico_City`). El servicio no ofrece dispositivos ni tiempo de lectura en esa consulta, así que el panel no los muestra.
 
 ## Fase 4 · Integraciones
 Los clientes `httpx` están en `backend/app/integrations/` detrás de interfaces (`SiteGenerator`, `MetricsProvider`), así que los tests usan simulacros y no necesitan red. Los errores de red o de HTTP se traducen a `503`/`502` sin exponer detalles internos.

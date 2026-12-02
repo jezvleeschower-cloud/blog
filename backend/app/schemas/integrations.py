@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -27,13 +27,58 @@ class BuildOut(BaseModel):
     updated_at: datetime
 
 
-class MetricsOut(BaseModel):
-    document_id: str
-    views_total: int
+class MetricsRange(BaseModel):
+    start: date
+    end: date
+    granularity: Literal["day", "hour"]
+
+
+class MetricsTotals(BaseModel):
+    pageviews: int
+    sessions: int
     unique_visitors: int
-    avg_dwell_time_sec: float
-    bounce_rate_bp: int
-    bounce_rate_percent: float
+
+
+class MetricsPoint(BaseModel):
+    bucket: datetime
+    pageviews: int
+    sessions: int
+
+
+class MetricsRow(BaseModel):
+    key: str
+    views: int
+
+
+class TopPost(BaseModel):
+    post_id: uuid.UUID
+    slug: str
+    title: str
+    views: int
+
+
+class MetricsOverview(BaseModel):
+    """Panel general. Fuente: consulta GraphQL `trafico` del servicio de métricas."""
+    range: MetricsRange
+    totals: MetricsTotals
+    series: list[MetricsPoint]
+    top_pages: list[MetricsRow]
+    top_posts: list[TopPost]
+    referrers: list[MetricsRow]
+    completeness: str  # COMPLETA | PARCIAL | OBSOLETA | ESTIMADA
+    data_until: datetime | None
+
+
+class PostMetrics(BaseModel):
+    post_id: uuid.UUID
+    slug: str
+    path: str
+    range: MetricsRange
+    totals: MetricsTotals
+    series: list[MetricsPoint]
+    referrers: list[MetricsRow]
+    completeness: str
+    data_until: datetime | None
 
 
 class IntegrationHealth(BaseModel):
