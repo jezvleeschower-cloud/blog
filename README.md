@@ -6,6 +6,8 @@ de navegación y generación de una versión estática del sitio, integrando los
 [`static-sites-generator`](https://github.com/C1-2026-UPCHIAPAS-Aplicaciones-Web/static-sites-generator) y
 [`metrics-navigation`](https://github.com/C1-2026-UPCHIAPAS-Aplicaciones-Web/metrics-navigation).
 
+**Documentación:** [API](docs/API.md) · [Figma](https://www.figma.com/design/QUCJw8oZ3izXPaOmMagzG3) · repos separados: [blog-api](https://github.com/jezvleeschower-cloud/blog-api) y [blog-frontend](https://github.com/jezvleeschower-cloud/blog-frontend)
+
 | Blog | Publicación |
 |---|---|
 | ![Blog](docs/capturas/blog.png) | ![Publicación](docs/capturas/post.png) |
